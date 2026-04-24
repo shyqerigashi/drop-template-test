@@ -1,0 +1,11 @@
+{
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/.turbo/**",
+    "**/routeTree.gen.ts",
+    "**/*.gen.ts",
+    "apps/**",
+    ".tmp/**"
+  ]
+}

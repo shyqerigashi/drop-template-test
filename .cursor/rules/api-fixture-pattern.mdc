@@ -1,0 +1,70 @@
+---
+description: Create colocated fixtures for new API drizzle tables
+globs: apps/api/src/**/*.fixture.ts
+alwaysApply: false
+---
+
+# API Fixture Pattern
+
+When adding a new Drizzle table in `apps/api/src/modules/**`, also create or update a matching `*.fixture.ts` file in the owning module.
+
+## Structure
+
+- Put each fixture in the module that owns the table - use the `test` folder, eq. **`modules/<domain>/tests/<entity>.fixture.ts`**.
+- Keep fixtures separated by module: table fixtures stay with their module instead of collecting unrelated fixtures in one file.
+- Use `defineFixture(table, (input, { resolveEntry, resolveFixture }) => ...)` for fixtures that compose other fixtures.
+- Shared seed graphs live in `src/common/database/seed.ts` as `createSeedFixtures()`.
+
+## Seed graph and tests
+
+- Rows that exist in the **reset / migration template** (the DB `createEphemeralDB` clones) must use **stable primary keys** — e.g. **`uuid62FromSeed("seed-<role>")`** — so the same ids are inserted on every `db:reset` and match **`createSeedFixtures({ inserted: true })`** handles in tests. Random **`uuid62()`** in `seed.ts` breaks that alignment after the first reset.
+- Tests reference template rows via **`createSeedFixtures({ inserted: true })`**: nest chosen entries in the suite’s **`fixtureTree`** and use **`fixtureTree.<name>.id`** (no extra DB lookup). See **`api-test-pattern`**.
+
+## Resolver API
+
+- **`resolveEntry(payload)`** — Add the main table's insert row to the execution list. Call once per fixture.
+- **`resolveFixture(gen, inputOrFixture, defaults)`** — Resolve a related fixture. Pass existing fixture or partial input; `defaults` are merged. Returns the fixture (inserted or to-be-inserted).
+- Strip fixture-only fields (`parent`, `membership`, nested fixture inputs) from the object you pass to `resolveEntry`; use those fields only to drive `resolveFixture` calls.
+
+## Types
+
+- For fields that accept either raw input or an existing fixture, use `FixtureLike<typeof otherFixture>`.
+- If a fixture generates ids that other fixtures reuse, make the id stable before returning dependent rows.
+- Leaf fixtures that do not compose others may need a **dummy optional relation key** in the generic `R` type (e.g. `{ _unused?: FixtureLike<any> }`) so `Partial<R>` does not collapse to `Record<string, never>` and block normal insert fields. Inspect an existing composed fixture in `apps/api/src/modules/**` for the pattern.
+
+## Example fixtures
+
+```ts
+import {uuid62} from "~/common/utils/uuid";
+
+// parents.fixture.ts — simple parent row
+export const parentFixture = defineFixture(parentsTable, (input, {resolveEntry}) => {
+  resolveEntry({
+    ...input,
+    id: input.id ?? uuid62(),
+    name: input.name ?? "Default parent",
+  });
+  return {};
+});
+
+// items.fixture.ts — composes parentFixture
+export const itemFixture = defineFixture<
+  {parent?: FixtureLike<typeof parentFixture>},
+  typeof itemsTable
+>(itemsTable, (input, {resolveFixture, resolveEntry}) => {
+  const {parent: relatedParent, ...fields} = input;
+
+  const parent = input.parentId
+    ? undefined
+    : resolveFixture(parentFixture, relatedParent, {name: "Default nested"});
+
+  resolveEntry({
+    ...fields,
+    parentId: (input.parentId ?? parent?.id) as string,
+    title: fields.title ?? "Untitled",
+  });
+  return {parent};
+});
+```
+
+Fixture usage in tests: see `api-test-pattern`. Schema and migrations: see `api-drizzle-pattern`.

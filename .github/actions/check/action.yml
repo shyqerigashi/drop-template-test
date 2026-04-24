@@ -1,0 +1,9 @@
+name: "Run Checks"
+description: "Run checks for all packages"
+
+runs:
+  using: "composite"
+
+  steps:
+    - run: pnpm check
+      shell: bash

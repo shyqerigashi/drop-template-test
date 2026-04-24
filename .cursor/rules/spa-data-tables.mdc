@@ -1,0 +1,113 @@
+---
+description: Web & admin SPA — TanStack Table lists (toolbar, URL state, pagination, sorting, queries)
+globs: apps/admin/src/features/**/components/*-table.tsx,apps/admin/src/features/**/*-table.tsx,apps/web/src/features/**/components/*-table.tsx,apps/admin/src/features/**/components/*-columns.tsx,apps/web/src/features/**/components/*-columns.tsx,apps/admin/src/hooks/use-table-url-state.ts,apps/web/src/hooks/use-table-url-state.ts,apps/admin/src/lib/api/hooks/use-list-*.ts,apps/admin/src/lib/utils/table-url-sort.ts
+alwaysApply: false
+---
+
+# SPA data tables (TanStack Table)
+
+Applies to **`apps/admin`** and **`apps/web`** (**`app-utils-pattern`** — no cross-imports). For **all list / directory screens**, default to the **Users / Admins-style** stack; do not build ad-hoc plain tables unless a requirement explicitly forbids TanStack Table. Primitives live under **`@/components/data-table`**.
+
+**Types:** table rows use **model** (**`*.models.ts`**) types — **`spa-contract-types`**.
+
+## Layout and components
+
+- **Toolbar**: **`DataTableToolbar`** from **`@/components/data-table`** (root has **`role="toolbar"`** for mobile spacing with **`max-sm:has-[div[role="toolbar"]]:mb-16`**).
+  - **Text search**: pass **`searchKey`** + column id to bind the input to that column’s string filter, **or** omit **`searchKey`** and enable **`globalFilter`** in **`useTableUrlState`** so the input drives **`globalFilter`** (add **`globalFilterFn`** on **`useReactTable`** when the default is not enough).
+  - **Faceted filters**: **`filters`** as **`{ columnId, title, options: { label, value }[] }[]`**. Column defs need **`filterFn`** (and often **`getUniqueValues`**) for those columns.
+  - **Autocomplete filters**: use **`DataTableAutocompleteFilter`** for large/remote option sets. The backing API must expose a dedicated **labels** endpoint with searchable **`q`** input and response items shaped as **`{ value: string, label: string }`** (or mappable **key/value** equivalents) so the UI can request filtered options without fetching full entities.
+  - **Reset** is on the toolbar; **column visibility** via **`DataTableViewOptions`**.
+- **Table block**: outer **`div`** with **`className={cn('max-sm:has-[div[role="toolbar"]]:mb-16', 'flex flex-1 flex-col gap-4')}`** → **`DataTableToolbar`** → **`div.overflow-hidden.rounded-md.border`** around **`Table`** → **`DataTablePagination`** with **`className="mt-auto"`** when it should sit at the bottom of the column.
+- **Cells**: match existing list tables — **`TableHead`** / **`TableCell`** **`className`** from **`meta.className`**, **`meta.thClassName`**, **`meta.tdClassName`** (see **`@/tanstack-table.d.ts`** in each app).
+- **Clickable rows**: When **`TableRow`** has **`onClick`** (drawer, navigate, etc.), return early if **`window.getSelection()?.toString()`** is truthy so drag-to-select / copy does not trigger the row action.
+- **Columns**: colocate **`build*Columns()`** with the list screen. In **`apps/admin`**, prefer **`[entity]-table.tsx`** (**`spa-admin-entity-table`**); elsewhere, use **`*-columns.tsx`** under the feature’s **`components/`** when not following the admin entity-table layout. Use **`DataTableColumnHeader`** for sortable headers. Set **`meta.label`** for the View menu. **Admin** directory tables: **inline** edit/delete row **`Button`**s and actions-column **`meta`** — **`spa-admin-entity-table`** (avoid a **`DropdownMenu`** for only one or two actions).
+- **Admin row-mounted overlays** (**`apps/admin`**): When the sheet/dialog is conditionally rendered from **`currentRow`**, defer clearing that row until **`onClosed`** on **`@/components/ui`** **`SheetContent`** / **`AlertDialogContent`** (or **`ConfirmDialog`**) — see **`spa-admin-entity-table`**. **`onClosed`** is wired from Radix **`Content` `onCloseAutoFocus`** (post–exit motion when animations are on Content); do not use a hard-coded delay.
+
+## URL state, pagination, and sorting
+
+- **`useTableUrlState`** from **`@/hooks/use-table-url-state`** with the route’s **`search`** and **`navigate`**, plus **`validateSearch`** on the route (typically **`zod`**: **`page`**, **`pageSize`**, filter keys).
+- **Sort in the URL** (server-paged lists): add **`sortBy`** and **`sortDir`** (or your chosen key names) to **`validateSearch`**. Pass **`sorting`** into **`useTableUrlState`**: **`defaultSortBy`**, **`defaultSortDir`**, **`validSortBy`** (must match TanStack column **`id`** / accessor keys you expose). Sort changes reset **`page`** via the hook; wire **`sorting`** / **`onSortingChange`** from the hook into **`useReactTable`** state.
+- **Server-paged API**: **`manualPagination: true`**, **`manualSorting: true`**, **`manualFiltering: true`**, **`pageCount`** / **`rowCount`** from the server, and **do not** apply client-side sorting/filtering row models to produce the visible rows. The toolbar search / filters still drive URL state and backend query params.
+- **API / models**: list procedures take **`sortBy`** + **`sortDirection`** (or the names your **`PaginationInputSchema.extend`** uses). Allowed values and Zod schemas live in **`apps/api` `*.models.ts`** — **`spa-contract-types`**. Page hooks pass parsed values from **`search`** into **`orpc.*.queryOptions`** input.
+- **Parsing URL sort** (**`apps/admin`**): **`parseSortDirection`** and generic **`parseSortBy(raw, schema)`** from **`@/lib/utils/table-url-sort`**. Pass the list’s **`*ListSortBySchema`** from **`~/…*.models`** (e.g. **`UserListSortBySchema`**) so **`sortBy`** stays aligned with the API; do not hand-roll string allowlists per screen.
+- **Full client-side list**: **`manualPagination: false`**; if the table sorts locally, **`manualSorting: false`** and **`getSortedRowModel()`** after **`getFilteredRowModel()`**. Sync pagination/filters/sort to the URL when state should be shareable.
+
+## List queries and loading UX
+
+- **Keep previous rows**: on **`useQuery`** for server-paged lists, set **`placeholderData: keepPreviousData`** (import from **`@tanstack/react-query`**) **after** spreading **`queryOptions`** so **`placeholderData`** is not overwritten.
+- **Loading row**: in the table body, show the full-row “Loading…” state only when **`isPending && data.length === 0`**, not on every refetch — so stale rows stay visible until new data arrives.
+
+## Other conventions
+
+- **Column visibility persistence**: **`usePersistedColumnVisibility`** with a stable key (e.g. **`admin:table:<feature>:columnVisibility`** / **`web:table:<feature>:columnVisibility`**).
+- **Comma-separated multi-select filters in the URL**: **`commaListSerialize`** / **`commaListDeserialize`** from **`@/lib/utils/comma-list-url`** with **`useTableUrlState`** column config **`type: "array"`**.
+- **`apps/web`** and **`apps/admin`** are separate copies — mirror **`lib/utils/table-url-sort`** (and **`use-table-url-state`**) when **`web`** gains the same URL-sorted list pattern (**`app-utils-pattern`**).
+
+## Inline-edit table rows (sheet/dialog sections)
+
+For child-record tables rendered inside a parent editor (sheet/dialog body), this is the default CRUD pattern. Do not add separate create/edit dialogs unless a requirement explicitly needs them.
+
+- **Row activation**: clicking a row sets a single `activeEditId`; keep the `window.getSelection()?.toString()` guard so text selection does not trigger edit mode.
+- **One row in edit mode**: render plain cells for non-active rows; render RHF-controlled inputs only for the active row.
+- **Inline create row (always last)**:
+  - render a final placeholder row (for example `+ Add value`) as the last row when not creating
+  - clicking it switches to a blank create form row in that same last-row position
+  - on successful create, close create mode and return to the placeholder row at the bottom
+- **Create-row focus**: when the blank create row appears, focus the primary field (`label` in label/key forms) with `form.setFocus(...)` in `useEffect` (avoid `autoFocus`).
+- **Form conventions**: use the same form pattern as full-page/dialog forms:
+  - schema includes `_formError: z.string().optional()`
+  - defaults/reset set `_formError: ""`
+  - submit starts with `form.clearErrors(FORM_BACKUP_ERROR_FIELD)`
+  - map server errors with `applyServerFieldErrors(..., { onUnmappedError: handleServerError })`
+  - render `<FormBackupServerError />` inside the active row
+- **Actions**: show `Save` (+ optional `Cancel`) only in edit mode for the active row; keep destructive actions (`Delete`) explicit and non-submitting (`type="button"`).
+- **Mutations**: submit via feature mutation hooks, then clear `activeEditId` on success so the row exits edit mode.
+
+Example (generic):
+
+```tsx
+const [activeEditId, setActiveEditId] = useState<string | null>(null);
+
+<TableRow
+  className="cursor-pointer"
+  onClick={() => {
+    if (window.getSelection()?.toString()) return;
+    setActiveEditId(row.itemId);
+  }}
+  data-state={activeEditId === row.itemId ? "selected" : undefined}
+>
+```
+
+```tsx
+const form = useForm<EditThingFormValues>({
+  defaultValues: { _formError: "", label: row.label },
+  resolver: standardSchemaResolver(editThingFormSchema),
+});
+
+const onSubmit = async (values: EditThingFormValues) => {
+  form.clearErrors(FORM_BACKUP_ERROR_FIELD);
+  try {
+    await updateThingMutation.mutateAsync({ thingId: row.itemId, label: values.label.trim() });
+    setActiveEditId(null);
+  } catch (error) {
+    applyServerFieldErrors(form.setError, error, { onUnmappedError: handleServerError });
+  }
+};
+```
+
+```tsx
+{rows.map((row) => (
+  <EditableRow key={row.id} row={row} />
+))}
+{isCreatingRow ? (
+  <CreateRowForm />
+) : (
+  <TableRow onClick={() => setIsCreatingRow(true)}>
+    <TableCell colSpan={4}>+ Add item</TableCell>
+  </TableRow>
+)}
+```
+
+## Related
+
+**`spa-standard-patterns`** (page chrome around tables).

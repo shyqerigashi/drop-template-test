@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "dist",
+    "node_modules",
+    "**/*.mock.ts",
+    "**/*.test-utils.ts",
+    "**/*.test.ts",
+    "**/tests/**",
+    "src/common/email/providers/smtp",
+    "src/common/email/providers/sendgrid"
+  ],
+  "tsc-alias": {
+    "verbose": false,
+    "resolveFullPaths": true,
+    "resolveFullExtension": ".js"
+  }
+}

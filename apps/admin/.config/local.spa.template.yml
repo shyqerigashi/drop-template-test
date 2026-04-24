@@ -1,0 +1,6 @@
+VITE_DEVELOP: true
+VITE_PORT: 3001
+#VITE_API_DOMAIN:
+VITE_BASE_URL: "/admin"
+VITE_API_PREFIX: "/admin/api"
+VITE_API_PROXY_DOMAIN: http://localhost:4000

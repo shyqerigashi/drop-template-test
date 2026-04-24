@@ -1,0 +1,32 @@
+---
+description: API domain services — constructor, repository, getAcl for authz
+globs: apps/api/src/modules/**/*.service.ts
+alwaysApply: false
+---
+
+# API Service Pattern
+
+Services hold **business logic**. Typical constructor: **`(repository: *Repository)`**; add other collaborators when needed (e.g. a Better Auth handler factory).
+
+## Example
+
+```typescript
+export class ItemsService {
+  constructor(private readonly itemsRepository: ItemsRepository) {}
+
+  async listItems(input: ItemListInput): Promise<ItemListOutput> {
+    return this.itemsRepository.paginate(input);
+  }
+}
+```
+
+## Tests
+
+Instantiate with **`new Service(new Repository(db))`** — see **`api-test-pattern`**.
+
+## Related rules
+
+- **`api-repository-pattern`** — pagination, filters, **`populate`**, **`findById`**.
+- **`api-module-pattern`** — module file layout.
+- **`api-contract-pattern`** — procedure contracts and pagination inputs.
+- **`api-router-pattern`** — passing **`service`** into router factories and **`authzMiddlewareFactory`**.

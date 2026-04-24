@@ -1,0 +1,61 @@
+---
+description: API repositories — Drizzle pagination, filters, populate, findById, DTO mapping
+globs: apps/api/src/**/*.repository.ts
+alwaysApply: false
+---
+
+# API Repository Pattern
+
+Repositories live in **`*.repository.ts`** (under **`(modules|common)/<domain>/persistors/`**). Constructor: **`(db: Db)`** where **`Db`** is from **`~/common/database/db`**. Import tables from the module’s **`*.drizzle.ts`** (same folder as the repository or colocated under **`persistors/`**) and join **related** tables when the query needs them.
+
+## Imports and pagination
+
+Use **`asc`**, **`count`**, **`eq`**, **`ilike`**, **`sql`** (and **`and`** when combining predicates) from **`drizzle-orm`**. Use **`createPaginatedResponse`**, **`withPagination`**, **`PaginationInput`**, **`PaginatedResponse`** from **`~/common/database/utils/pagination`**.
+
+Extend **`paginate*`** with **`PaginationInput`** plus optional filters (e.g. **`nameFilter?: string`**). For filters: use **`where`** with **`and()`** or **`sql\`true\``** when no filter; use **`ilike`** for partial text match; define a subquery for the base set, wrap in **`filtered`** with **`sql\`1=1\``**, and reuse for both count and items (run in parallel with **`Promise.all`**).
+
+```typescript
+export class ItemsRepository {
+  constructor(private readonly db: Db) {}
+
+  async paginate(input: PaginationInput & { nameFilter?: string }) {
+    const { nameFilter, ...pagination } = input;
+
+    const itemsWithAccount = this.db
+      .select({ ... })
+      .from(itemsTable)
+      .innerJoin(accountsTable, eq(itemsTable.accountId, accountsTable.id))
+      .where(
+        nameFilter?.trim()
+          ? ilike(accountsTable.name, `%${nameFilter.trim()}%`)
+          : sql`true`
+      )
+      .as("items_with_account");
+
+    const filtered = this.db.select().from(itemsWithAccount).where(sql`1=1`).as("filtered");
+
+    const [[countResult], rows] = await Promise.all([
+      this.db.select({ value: count() }).from(filtered),
+      withPagination(this.db.select().from(filtered).$dynamic(), asc(filtered.name), pagination),
+    ]);
+
+    return createPaginatedResponse(items, Number(countResult?.value ?? 0), pagination);
+  }
+}
+```
+
+## Transforming data from models
+
+When mapping DB data, use utils from `~/common/utils`. When needing a new util decide if it is general enough to be in `utils`.
+
+## Optional columns, `populate`, and single-row reads
+
+For list (and reload-after-write) shapes that include optional related data:
+
+- Extend **`paginate*`** with optional **`populate`** (e.g. an array enum of extra columns the client may request), exposed on the **list** (and matching **get** / **mutate** inputs where the client needs the same optional columns). **Do not** default **`populate`** on the server: treat omitted / missing as **`[]`** so optional columns load only when the client requests them. Use **`paginate*`** only for **lists** — do **not** use it to load a single row.
+- Expose **`findById(id, populate?)`** (or equivalent) that returns the same contract DTO as the list with the same select + map. After **`update*`** mutations, reload with **`findById(id, populate)`** (pass **`populate`** through from the procedure input on multi-field updates) so the return type matches **`findById`**. Prefer **`findById`** over **`find`** on repositories so linters do not treat **`.find(`** as **`Array.prototype.find`**.
+- Name DTOs after the module’s **`ThingSchema` / `Thing`** (**`z.infer`**, exported from **`*.models.ts`**). Repositories import **`type { … }`** from **`*.models.ts`** — do not redefine parallel shapes on the repository. Prefer **Drizzle `$inferSelect`** / table types and model types over extra named **query-row** interfaces.
+- Build the main select with a **single round-trip**: prefer a **correlated subquery** (e.g. **`array_agg(distinct …)`** with **`coalesce(…, ARRAY[]::text[])`**) over separate **`load*ByParentIds`** helpers and a second query.
+- Keep **one row mapper** to contract (e.g. **`mapToThing`**) shared by **`findById`** and **`paginate*`**.
+
+List input shapes that extend **`PaginationInputSchema`** — **`api-contract-pattern`**.

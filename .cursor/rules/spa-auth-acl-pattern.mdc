@@ -1,0 +1,27 @@
+---
+description: Web/admin — session ACL, procedure access, authzCheck for UI gating
+globs: apps/admin/src/lib/auth/**/*.{ts,tsx},apps/web/src/lib/auth/**/*.{ts,tsx},apps/admin/src/features/**/*access*.ts,apps/web/src/features/**/*access*.ts
+alwaysApply: false
+---
+
+# SPA ACL and procedure access
+
+SPAs receive the same **`AclPermissionString[]`** shape the API computes (e.g. via Better Auth **`customSession`**). Use **types** from **`~/common/auth/auth.models`** and **`authzCheck` / `aclInputResolverFactory`** from **`~/common/auth/authz.models`** (not **`auth.interfaces`** / other server-only modules) — **`spa-contract-types`**.
+
+## Procedure-shaped checks (**`useCanAccess`**)
+
+- **`@/lib/auth/procedure-access`** — **`useCanAccess()`** reads **`useSession()`**, takes a contract **procedure** reference and optional **input** record, reads **`~orpc.meta`** ACL from the procedure, runs **`aclInputResolverFactory(meta)(input)`**, then **`authzCheck`**. Use this to hide/disable actions that map 1:1 to a contract procedure (list/get/mutate) with the same **`aclMeta`** the server enforces.
+- **`useCanAccessFromAcl(acl)`** — Same resolver when you already hold an ACL snapshot; keep the snapshot and checker derived from the **same** session read to avoid races.
+
+Pass **input** shapes that include every **`$placeholder`** field the procedure’s **`aclMeta`** references (e.g. **`projectId`**, optional **`role`**).
+
+## Raw ACL checks (**`authzCheck`**)
+
+When UI rules depend on **permission combinations** that are **not** exactly one procedure’s meta (e.g. “may manage **manager** memberships” vs worker-only procedure meta), call **`authzCheck({ acl: sessionAcl }, { acl: [[...]] })`** with explicit required tuples — same semantics as the server (**`api-module-auth-pattern`**).
+
+Colocate feature helpers (e.g. **`project-access.ts`**) that wrap **`useCanAccess`** / **`authzCheck`**; import domain enums / role constants from **`~/modules/.../*.models`**, not duplicate literals.
+
+## Related rules
+
+- **`api-module-auth-pattern`** — full ACL pipeline and OR semantics for multi-tuple **`aclMeta`**.
+- **`api-contract-pattern`**, **`spa-contract-types`**.

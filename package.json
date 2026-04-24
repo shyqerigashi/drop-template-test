@@ -1,0 +1,46 @@
+{
+  "name": "droptemplate",
+  "private": true,
+  "scripts": {
+    "prepare": "lefthook install || true",
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "start": "pnpm --filter api start",
+    "lint": "turbo run lint",
+    "lint:check": "turbo run lint:check",
+    "format": "turbo run format",
+    "format:check": "turbo run format:check",
+    "check": "turbo run check",
+    "test": "turbo run test",
+    "stats": "pnpx node-modules-inspector",
+    "knip": "knip",
+    "clean": "zx scripts/execute.mjs clean",
+    "upgrade-interactive": "pnpm -r update -i --latest",
+    "api": "pnpm --filter api --",
+    "local:setup": "pnpm --filter api local:setup",
+    "web": "pnpm --filter web --",
+    "admin": "pnpm --filter admin --",
+    "db": "pnpm --filter api db --",
+    "db:diagram": "pnpm --filter api db:diagram",
+    "db:reset": "pnpm --filter api db:reset",
+    "db:generate":  "pnpm --filter api db:generate",
+    "db:migrate":  "pnpm --filter api db:migrate",
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@typescript/native-preview": "catalog:",
+    "knip": "catalog:",
+    "lefthook": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "rimraf": "catalog:",
+    "turbo": "catalog:",
+    "zx": "catalog:"
+  },
+  "engines": {
+    "node": "25.x"
+  },
+  "packageManager": "pnpm@10.33.0"
+}

@@ -1,0 +1,47 @@
+---
+description: Add utils only when needed; align with helpers in other apps
+alwaysApply: true
+---
+
+# App utilities pattern
+
+## When to add a util
+
+Create or extract a helper **only when needed** — e.g. **duplication** across files, a **non-trivial** pure transform worth testing/naming, or **readability** that clearly benefits from a named function. **Do not** add utils for one-off logic or speculative reuse.
+
+## Before you add one: check other apps
+
+When you **do** add a util in one app, **look at the others** so naming and behavior stay consistent:
+
+- **`apps/web`** → `src/lib/utils.ts` and `src/lib/*.ts`
+- **`apps/admin`** → `src/lib/utils/<topic>.ts` for shared helpers; **`src/lib/api/`**, **`src/lib/auth/`**, and similar stay at **`src/lib/<area>/`**
+- **`apps/api`** → `src/common/utils/` and module-local `*.helpers.ts`
+
+If another app already has the same concern (e.g. `formatDateTime`), **match its API and semantics** when you add the equivalent in the current app (this repo has no shared SPA package, so duplication is OK — **divergent** copies are not).
+
+## Where to put helpers
+
+| App              | Default location                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| **`apps/web`**   | `src/lib/utils.ts` while it stays readable; otherwise `src/lib/<topic>.ts`               |
+| **`apps/admin`** | `src/lib/utils/<topic>.ts` for shared helpers; avoid barrel/index exports in this folder |
+| **`apps/api`**   | `src/common/utils/<name>.ts`, or colocate under the owning module if domain-specific     |
+
+Keep utils **environment-appropriate** (no browser-only code in the API; no unguarded Node-only APIs in Vite apps).
+
+## Conventions
+
+- **Name** by outcome: `formatDateTime`, `normalizeEmail` — one responsibility.
+- **JSDoc** when behavior is non-obvious (fallbacks, locale, invalid input).
+- Prefer **explicit checks** over empty `try/catch` when the API does not throw (e.g. `Date` parsing).
+
+## Cross-SPA note
+
+Do **not** import one SPA from the other. Align copies; introduce a shared package only if the user asks.
+
+## Checklist
+
+- [ ] Extraction is justified (duplication, complexity, or clarity) — not YAGNI.
+- [ ] Other apps’ utils were checked; names/behavior aligned where parallel helpers exist.
+- [ ] Call sites updated; no stray duplicate locals.
+- [ ] **`pnpm lint`** on the touched app per **`repo-tooling`**.

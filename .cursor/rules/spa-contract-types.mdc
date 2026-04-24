@@ -1,0 +1,39 @@
+---
+description: Web/admin — always reuse API contract types for server data; no parallel shapes
+globs: apps/web/src/**/*.{ts,tsx},apps/admin/src/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# SPA types from API contracts
+
+**Default:** **reuse contract types whenever the shape comes from the API** (list rows, detail entities, mutation inputs/outputs, enums). Do not introduce parallel **`interface`** / **`type`** aliases that mirror the same fields unless there is a rare, documented exception (e.g. purely client-side view state with no server counterpart).
+
+The **`apps/web`** and **`apps/admin`** apps depend on the **`api`** workspace package and share the **`~/`** path alias → **`apps/api/src`** (see each app’s **`tsconfig`**).
+
+## How to import
+
+- **From `api` only** — `~/…` imports must end with **`.contract`** or **`.models`** (schemas, inferred types, procedure objects, and SPA-safe auth helpers colocated on **`*.models.ts`** — e.g. **`~/common/auth/authz.models`**). Do not import services, repositories, **`auth.interfaces`**, or other implementation paths into **`apps/web`** / **`apps/admin`**.
+- **Named types** — import **`z.infer<typeof …Schema>`** and schema constants from **`~/…something.models`**. Use **`~/…something.contract`** only for the **`…Contract`** object (procedure references). Contracts do **not** re-export model symbols.
+- **Feature barrel** — re-export from the feature’s **`data/schema.ts`** when that file already aggregates contract/model exports.
+- **oRPC-inferred output** — query/mutation results are often already typed from the client; avoid **`as` casts** to a hand-written type when the contract drives the procedure output.
+
+## Lists, tables, and detail views
+
+- **Row / entity types** come from the **list item**, **get-by-id**, or aggregate schema in the **same** contract module — not a duplicate “UI row” type.
+- **Do not** add **mapper** helpers (**`apiUserToRow`**, **`mapListedXToRow`**, …) that reshape API payloads for display. If the UI needs a field, **extend the API contract** (and handler/repository output) first, then consume it on the client.
+- **TanStack Table** **`ColumnDef<T>`**: **`T`** = the contract item type (or a **`Pick`** / narrow), never a parallel “row” interface for the same payload.
+
+## Mutations, dialogs, and hooks
+
+- **Submit payloads** and **PATCH bodies** — use **procedure input types** from the contract (**`CreateThingInput`**, **`UpdateThingInput`**, …) at call sites and in form default values where those fields are server-backed.
+- **Dialog props** / **action handlers** that carry server entities — type them with **contract entity** or **list item** types, not ad-hoc duplicates.
+
+## Forms and client-only validation
+
+- **RHF resolver schemas for server-bound fields** must come from contract schemas via direct reuse or schema composition (**`pick`** / **`omit`** / **`.extend()`**). Do **not** redefine duplicate local **`z.object`** shapes for API mutation inputs.
+- **Local Zod** is fine for **UX-only** fields (password strength, confirm password, multi-step wizards). Keep **server-bound** fields aligned with contract input schemas.
+- **Server-backed state** after load or mutation — stay on **contract types**; do not maintain a second “form model” as the source of truth for what the API returned.
+
+## Related
+
+**`spa-standard-patterns`**. Contract authoring: **`api-contract-pattern`**, **`api-admin-module-pattern`**.

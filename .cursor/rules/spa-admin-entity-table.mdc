@@ -1,0 +1,49 @@
+---
+description: Admin SPA — entity feature folder layout (table, sheet, dialogs, filters)
+globs: apps/admin/src/features/**/*.tsx
+alwaysApply: false
+---
+
+# Admin entity table pattern (`apps/admin` / `features/<entity>`)
+
+Use **one folder per entity** under **`apps/admin/src/features/<entity>/`** (plural route slug is fine: `users`, `admins`). **Colocate** list UI in **`[entity]-table.tsx`** instead of scattering **`components/*`** for the same screen.
+
+## New screen checklist
+
+1. **`index.tsx`** — `export { [Entity] } from "./[entity]-table"` only (route imports **`@/features/<entity>`**).
+2. **`[entity]-table.tsx`** — Route API (**`getRouteApi`**), permission gate (**`ForbiddenError`**), list query, page chrome (**`DefaultHeader`**, **`Main`**, **`PageTitleBar`**), inner **`[Entity]Table`**, **`build[Entity]Columns`**, **`useTableUrlState`** + toolbar + TanStack Table.
+3. **Sheet / confirm state** — Prefer **`useState`** in the same module; pass **`open`**, **`onOpenChange`**, and **`currentRow`** (when needed) into **`[entity]-editor-sheet.tsx`** / **`ConfirmDialog`**. **Do not** use a **`[entity]Context`** for this unless a hard cycle forces it.
+   - **Unmount row after close**: Keep **`currentRow`** mounted while **`open`** animates closed. On close, set **`open`** to false immediately; clear **`currentRow`** in **`onClosed`** on **`SheetContent`** / **`AlertDialogContent`** (or **`ConfirmDialog`**). Those primitives implement **`onClosed`** via Radix **`Content` `onCloseAutoFocus`** (runs after exit motion when Content uses CSS animations), not **`animationend`** or a fixed delay. Use a ref (e.g. **`pending*ClearRef`**) so **`flush*AfterExit`** runs only when that close was intentional, and clear the ref when opening another row or overlay so a spurious late callback cannot wipe state.
+   - If **every** trigger lives inside the data table (e.g. edit from row menu only), keep overlay state in the inner **`[Entity]Table`** and render the sheet **next to** the table markup in that component.
+   - If **PageTitleBar** (or anything outside the table) also opens a sheet (e.g. **Invite**), keep overlay state in **`export function [Entity]`** and pass **callbacks** into **`[Entity]Table`** (e.g. **`onEditRow`**, **`onDeleteRow`**) and into header actions.
+4. **`[entity]-editor-sheet.tsx`** — Create/edit in **`Sheet`** (not **`Dialog`**); form + mutations owned here. **Edit-only** lists still use this file.
+5. **`data/schema.ts`** — Re-export types/schemas from **`~/…*.models`** (and procedure objects from **`~/…*.contract`** only when needed); **`spa-contract-types`**.
+6. **`data/data.ts`** — Static **`{ label, value, icon? }[]`** for this entity’s forms and local option sources.
+7. **`[entity]-data-table-filters.tsx`** (optional) — **`[entity]Entity*FilterOptions`** for **other** screens that **join** this entity. Directory **`useTableUrlState`** + toolbar **`filters`** stay in **`[entity]-table.tsx`**. May have **no importers** until the first join screen lands.
+8. **Column visibility key**: **`admin:table:<feature>:columnVisibility`** (**`spa-data-tables`**).
+
+## Required files (when the concern exists)
+
+| File | Purpose |
+| ---- | ------- |
+| **`[entity]-table.tsx`** | Route-facing list screen (see checklist). |
+| **`[entity]-editor-sheet.tsx`** | **Sheet** for create/edit; owns RHF + mutations. |
+
+## Optional files (add when needed)
+
+| File | Purpose |
+| ---- | ------- |
+| **`[entity]-dialogs.tsx`** | Split when overlays are too large to keep in **`[entity]-table.tsx`**. |
+| **`[entity]-data-table-filters.tsx`** | Cross-entity / join filter option lists only (**`usersEntityRoleFilterOptions`**, etc.). |
+| **`[entity]-table-cell.tsx`** | Shared cell renderers across multiple column defs or tables. |
+| **`[entity]-inputs.tsx`** | Entity autocomplete / inputs for **`useForm`** on other screens. |
+| **`[entity]-assignment-table.tsx`** | Assign/unassign on a parent editor (**`spa-data-tables`** inline-edit pattern). |
+| **`[entity]-context.tsx`** | **Rare** — only if shared state cannot be passed as props without an import cycle. |
+
+## Conventions
+
+- **No `components/` subfolder** for the standard entity list + sheet stack — keep **`[entity]-table.tsx`** as the integration point (**`app-utils-pattern`**).
+- **Row actions column** (admin entity lists): **inline** **`Button`**s — **`size="sm"`**, **`variant="outline"`** + icon for primary edit, **`variant="destructive"`** + icon for **delete** (label e.g. **Delete** / **Remove** per product copy; confirm copy should match whether the API truly deletes the row) — inside **`inline-flex shrink-0 items-center justify-end gap-2`**. Add **`meta.className` / `meta.thClassName` / `meta.tdClassName` / `meta.label`** (right-aligned **`Actions`** header, **`w-[1%] whitespace-nowrap`**) like **Users** / **Admins**. Use **`ConfirmDialog`** for destructive deletes. **Avoid `DropdownMenu`** when there are only one or two row actions; reserve menus for **many** actions.
+- **List screens**: **`spa-data-tables`** (toolbar **`role="toolbar"`** spacing, URL state, server pagination).
+- **Forms**: **`spa-forms`** in the sheet.
+- **Do not** import **`apps/web`**.

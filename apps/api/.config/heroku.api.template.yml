@@ -1,0 +1,63 @@
+http:
+  port: ${env:PORT}
+  apiDomain: https://drop.povio.dev
+  webUrl: https://drop.povio.dev
+  adminUrl: https://drop.povio.dev/admin
+  log:
+    response: true
+    abort: true
+  debug: true
+
+drizzle:
+  type: postgres
+  url: ${env:DATABASE_URL}
+
+staff:
+  secret: ${env:ADMIN_SECRET}
+  google:
+    enabled: true
+    clientId: ${env:GOOGLE_CLIENT_ID}
+    clientSecret: ${env:GOOGLE_CLIENT_SECRET}
+  signUpDomain: povio.com
+  signUpRoles: ["super_admin"]
+
+emails:
+  defaultFrom: info@drop.povio.dev
+  defaultProvider: ses
+  logDetail: detailed
+  sesv2:
+    enabled: true
+    region: us-east-1
+    accessKeyId: ${env:AWS_SES_ACCESS_KEY_ID}
+    secretAccessKey: ${env:AWS_SES_SECRET_ACCESS_KEY}
+
+serveStatic:
+  enabled: true
+  items:
+    - url: favicon.ico
+      file: resources/images/favicon.svg
+      cache: "public, max-age=2592000, immutable"
+    - url: admin/assets/*
+      files: ../admin/dist/assets
+      cache: "public, max-age=2592000, immutable"
+    - url: admin/assets/*
+      status: "404"
+    - url: admin/images/*
+      files: ../admin/dist/images
+    - url: admin/images/*
+      status: "404"
+      cache: "public, max-age=2592000, immutable"
+    - url: admin/*
+      file: ../admin/dist/index.html
+    - url: /
+      redirect: /admin
+
+storage:
+  defaultProvider: postgres
+  secret: ${env:ADMIN_SECRET}
+  postgres:
+    enabled: true
+  filesystem:
+    enabled: false
+  s3:
+    enabled: false

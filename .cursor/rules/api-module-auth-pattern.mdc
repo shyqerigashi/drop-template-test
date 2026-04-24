@@ -1,0 +1,63 @@
+---
+description: Per-module auth/ — ACL pipeline, Better Auth session, authn middleware
+globs: apps/api/src/modules/**/auth/**/*.ts,apps/api/src/common/auth/**/*.ts,apps/api/src/common/contexts/**/*.ts
+alwaysApply: false
+---
+
+# API Module Auth Pattern
+
+Rich domains colocate identity and permissions under **`modules/<domain>/auth/`**. **`routerFactory`** wires each surface’s **`create*AuthnMiddleware()`** and Better Auth instance with HTTP config (prefixes, **`baseURL`**, **`trustedOrigins`**).
+
+## Files (module **`auth/`**)
+
+- **`*-acl.ts`** — Permission string constants (e.g. staff roles) and a **pure** **`compute*Acl`** that maps repository-shaped facts to **`AclPermissionString[]`**. No DB I/O here.
+- **`*-acl.service.ts`** — Implements **`AuthzAclService`**: loads facts (via repository), returns **`getAcl(userId)`** and optionally a richer **`getBundle`** for session (ACL + auxiliary lists). Wired to **`authzMiddlewareFactory`** and Better Auth **`customSession`**.
+- **`*-authn.middleware.ts`** — Factory that returns session / identity middleware for that surface’s Better Auth.
+- **`*-better-auth.ts`** — Better Auth setup for that actor (product vs admin).
+- **Optional** **`*-better-auth.email-templates.ts`** — Transactional templates: **`registerEmailTemplate`** and export the result; import from **`create*-better-auth.ts`** or from **`~/common/email/email-registry.ts`** so registration runs at startup (see **`api-email-pattern`**).
+- **Optional** **`*-better-auth.mock.ts`** or **`*.test-utils.ts`** — Test doubles next to Better Auth setup (prefer **`*.test-utils.ts`** for new files; see **`repo-tooling`**).
+
+## ACL types (**`~/common/auth/auth.models`**)
+
+- **`AclPermissionString`**, **`AclDefinition`**, **`AclRequest`** — defined on **`auth.models.ts`** (SPA-safe). **`~/common/auth/auth.interfaces`** re-exports these and adds server-only oRPC middleware types (**`WithAuth`**, **`AuthnMiddleware`**, …).
+
+Name permissions **`resource:action`** (e.g. **`projects:read`**, **`projectMembers:manage`**) and keep context keys stable across contracts, **`compute*Acl`**, and SPAs.
+
+## Contract meta (**`aclMeta`**)
+
+- Import **`aclMeta`** and **`authSpec`** from **`~/common/auth/auth.contract`** (or **`auth.helpers`** re-exports on the server).
+- Attach required permissions with **`.meta(aclMeta([...]))`** on each protected procedure.
+- **Placeholders:** context values starting with **`$`** are resolved per request from procedure **input** by **`aclInputResolverFactory`** (e.g. **`{ projectId: "$projectId" }`**). Keys must exist on the input schema; missing values become **`""`** (see tests in **`authz.models.test.ts`**).
+- **Multiple tuples** in one **`aclMeta([...])`** are **alternatives** (OR): **`authzCheck`** returns true if the caller’s ACL satisfies **any one** of the required tuples. Use a single tuple when the caller must hold that exact permission.
+
+## Resolution and check (**`~/common/auth/authz.models`**)
+
+- **`aclInputResolverFactory(meta)`** — Builds **`(input) => AclRequest`** used by **`withAuthFactory`** so the authz middleware compares resolved required ACL to the session ACL.
+- **`authzCheck({ acl: provided }, { acl: required })`** — Same semantics as **`authzMiddlewareFactory`**. For each required tuple **`[perm, rCtx]`**, looks for a provided tuple with the same **`perm`**; if **`rCtx`** is missing, any context on the provided side matches; if **`rCtx`** is set, every key in **`rCtx`** must equal the provided context for that key (provided may carry extra keys). Implemented in **`authz.models.ts`** (SPA-importable; **`spa-auth-acl-pattern`**).
+
+## oRPC wiring
+
+- **`withAuthFactory(authnMiddleware, authzMiddlewareFactory(aclService))`** (**`~/common/auth/auth.helpers`**) chains authn then authz; authz uses **`aclInputResolverFactory`** from the procedure contract meta.
+- **`authzMiddlewareFactory`** (**`~/common/auth/authz.middleware`**) loads **`context.acl`** or **`await aclService.getAcl(userId)`**, then **`authzCheck`**; on success it sets **`context.acl`** for downstream handlers.
+
+## Context (**`~/common/contexts/base`**)
+
+- **`AuthContext`** — **`session`**, optional **`acl`** (effective tuple list for the request).
+- **`ORPCContext`** — Extends plugin/logger context with **`AuthContext`**. Handlers may read **`context.acl`** after middleware runs.
+
+## Data → ACL (repository + **`compute*Acl`**)
+
+- **Persisted facts** live in normal tables (e.g. **`staff`** roles array, **`project_members`** role + **`archived_at`**). Repositories expose **one round-trip** loaders for ACL composition, e.g. **`findRolesAndActiveProjectsForAcl(staffId)`**, using joins/subqueries against those tables — not ad-hoc ACL tables.
+- **`compute*Acl`** only turns those facts into **`AclPermissionString[]`** (global tuples and scoped tuples with **`projectId`**, **`role`**, etc.). Super-admin-style roles expand to broad permission lists; scoped rows emit one tuple per scope.
+- Domain **services** enforce **data scope** where ACL is insufficient (e.g. list endpoints that must filter to projects the user may see). **`projects.service`** is the reference: combine **`STAFF_ROLES`** (from **`staff.models`**) / ACL with repository queries.
+
+## Better Auth session
+
+- **`customSession`** (e.g. **`staff-better-auth.ts`**) calls **`staffAclService.getBundle(user.id)`** and attaches **`acl`**, and any extra client hints (**`projects`**, etc.), to the session payload so SPAs can mirror **`authzCheck`** and **`useCanAccess`** without an extra round trip.
+
+## Related rules
+
+- **`api-router-pattern`** — **`withAuthFactory`** and **`authzMiddlewareFactory(staffAclService)`** in **`routerFactory`**.
+- **`api-contract-pattern`** — **`aclMeta`** on procedures, **`$input`** placeholders.
+- **`api-repository-pattern`** — ACL-oriented repository methods and single round-trip selects.
+- **`spa-auth-acl-pattern`** — admin/web procedure access and raw **`authzCheck`** for rules not expressible as one procedure’s meta.

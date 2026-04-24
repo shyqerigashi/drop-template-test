@@ -1,0 +1,69 @@
+http:
+  port: 4000
+  apiDomain: http://localhost:4000
+  webUrl: http://localhost:3001
+  adminUrl: http://localhost:3001/admin
+  log:
+    response: true
+    abort: true
+    pretty: true
+  debug: true
+
+drizzle:
+  type: postgres
+  url: postgresql://droptemplate:droptemplate@localhost:5432/droptemplate
+  log:
+    query: true
+    error: true
+  allowReset: true
+
+staff:
+  secret: this-should-be-replaced-with-a-secret-key
+  google:
+    enabled: false
+    clientId:
+    clientSecret:
+  signUpDomain: povio.com
+  signUpRoles: ["super_admin"]
+
+emails:
+  defaultFrom: info@example.com
+  defaultProvider: noop
+  logDetail: detailed
+
+serveStatic:
+  enabled: true
+  items:
+    - url: favicon.ico
+      file: resources/images/favicon.svg
+      cache: "public, max-age=2592000, immutable"
+    - url: admin/assets/*
+      files: ../admin/dist/assets
+      cache: "public, max-age=2592000, immutable"
+    - url: admin/assets/*
+      status: "404"
+    - url: admin/images/*
+      files: ../admin/dist/images
+    - url: admin/images/*
+      status: "404"
+      cache: "public, max-age=2592000, immutable"
+    - url: admin/*
+      file: ../admin/dist/index.html
+    - url: /
+      redirect: /admin
+
+storage:
+  defaultProvider: postgres
+  secret: this-should-be-replaced-with-a-secret-keythis-should-be-replaced-with-a-secret-key
+  filesystem:
+    enabled: true
+    root: .tmp/media
+  postgres:
+    enabled: true
+  s3:
+    enabled: true
+    endpoint: "http://127.0.0.1:9000"
+    region: us-east-1
+    bucket: media
+    accessKeyId: droptemplate
+    secretAccessKey: droptemplate

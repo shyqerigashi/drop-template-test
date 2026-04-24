@@ -1,0 +1,90 @@
+---
+description: API email — templates (register, send, preview, Eta), providers, optional provider tsconfig excludes
+globs:
+  - apps/api/tsconfig.json
+  - apps/api/src/common/email/**/*.ts
+  - apps/api/src/modules/**/*.email-templates.ts
+alwaysApply: false
+---
+
+# API email
+
+Code lives under **`apps/api/src/common/email/`**. Domain modules colocate transactional definitions in **`*.email-templates.ts`** next to auth or the feature that sends mail.
+
+## Sending (`EmailService.sendTemplate`)
+
+- Pass **`template`** as either:
+  - **Registry id** (`string`): `data` is **`unknown`** (validate at the boundary yourself or accept untyped callers such as the admin API).
+  - **Registered template object**: the same value returned from **`registerEmailTemplate`** for that definition. **`data`** is then typed from that template’s Zod **`inputSchema`**.
+- When using the **object** form, pass the **exact** instance from the module that registered it (not a cloned or re-created object).
+- Typical pattern in a service: **`private readonly invite = getEmailTemplate(inviteEmailTemplate)`** then **`sendTemplate({ template: this.invite, to, data })`** so registration is checked once.
+- Other options: **`to`**, optional **`providerId`**, **`from`**, **`text`**, **`replyTo`**, **`attachments`** — see **`EmailService`** in code for the full shape.
+
+## Preview (`EmailService.previewTemplate`)
+
+- Same **`template`** shape as send: **string id** or **registered template object**.
+- Payload field is **`templatePayload`** (admin API still sends **`templateId`** + **`templatePayload`**; the router maps **`templateId`** → **`template`**).
+- With the **object** form, **`templatePayload`** is typed from **`inputSchema`**.
+
+## Defining and registering
+
+- Wrap every definition with **`registerEmailTemplate`** from **`~/common/email/email-registry`** (or the module that re-exports it).
+- Export the return value (e.g. **`export const thingInviteEmailTemplate = registerEmailTemplate({ ... })`**).
+- **`id`** must be unique globally. Use a stable dotted id (e.g. **`widgets.invite`**).
+- Ensure the file runs at startup: either **import** it from code that always loads (e.g. your Better Auth factory) or **re-export** it from **`~/common/email/email-registry.ts`** so the app pulls the module in when the registry is loaded.
+
+## Making a template (Eta + local body)
+
+- Declare **`inputSchema`** (Zod) for the payload; it is what **`sendTemplate`** validates against.
+- For **`sendMode: "mjml"`** or **`"html"`**, body strings are **Eta** templates: the parsed payload is available as **`it`** (e.g. **`<%= it.name %>`**, **`<% if (it.url) { %>...<% } %>`**).
+- Optional **`subjectTemplate`** is also Eta on **`it`**.
+- **`sendMode: "template_id"`** means no local HTML: the provider receives the registry id and validated **`data`** (see **Providers**).
+
+Example (shape only; adjust fields to your schema):
+
+```typescript
+import {z} from "zod";
+
+import {registerEmailTemplate} from "~/common/email/email-registry";
+
+export const thingInviteEmailTemplate = registerEmailTemplate({
+  id: "widgets.invite",
+  title: "Invite",
+  sendMode: "mjml",
+  inputSchema: z.object({
+    inviteeName: z.string().min(1),
+    inviteUrl: z.string().url(),
+  }),
+  subjectTemplate: "You're invited, <%= it.inviteeName %>",
+  mjml: `<mjml><mj-body><mj-section><mj-column>
+    <mj-text>Hi <%= it.inviteeName %>,</mj-text>
+    <mj-text><a href="<%= it.inviteUrl %>">Accept invite</a></mj-text>
+  </mj-column></mj-section></mj-body></mjml>`,
+});
+```
+
+## Providers
+
+- **`EmailService`** is built with a list of **`EmailProvider`** instances; the **default** provider and **from** address come from resolved **email** config (see **`EmailConfigSchema`** and colocated provider config in code).
+- Resolution order for a send: per-call **`providerId`**, else the template’s **`defaultProviderId`**, else the configured default.
+- Implementations live under **`apps/api/src/common/email/providers/<name>/`**. A provider may support **compiled HTML** and/or **provider-native template reference**, depending on transport.
+- Transport matrix, startup wiring, attachments: read **`EmailService`** (**`apps/api/src/common/email/email.service.ts`**), **`routerFactory`** email wiring (**`apps/api/src/router.ts`**), **`apps/api/src/common/email/providers/`** — do not duplicate that matrix here.
+
+## Optional providers and `tsconfig.json`
+
+In **`apps/api/tsconfig.json`**, optional transport implementations under **`src/common/email/providers/`** are listed in **`exclude`** (one entry per provider folder). That keeps the default TypeScript program (editor diagnostics and **`pnpm --filter api lint`** type-aware checks) from loading files that depend on optional SDK packages you may not have installed.
+
+Shared pieces that stay in the program (e.g. **`noop`**, **`email-provider.ts`**) are **not** in that exclude list.
+
+When you work on a provider:
+
+1. Open **`apps/api/src/common/email/providers/`** and confirm which folders exist.
+2. If you need types and lint on a folder that is still excluded, **remove that folder’s path** from the **`exclude`** array in **`apps/api/tsconfig.json`**.
+3. Ensure the provider’s **optional dependencies** are installed in **`apps/api`** so resolution succeeds.
+
+**`tsconfig.build.json`** sets its own **`exclude`** and does **not** repeat those provider paths, so **`pnpm build`** can still emit provider modules. Adjusting **`exclude`** in **`tsconfig.json`** is for **local dev / lint / editor** coverage of that provider code.
+
+## Related
+
+- **`api-module-auth-pattern`** — optional **`*-better-auth.email-templates.ts`** next to Better Auth.
+- **`api-router-pattern`** — **`EmailService`** injection from **`routerFactory`**.

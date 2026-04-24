@@ -1,0 +1,28 @@
+http:
+  port: 4000
+  apiDomain: http://localhost:4000
+  webUrl: http://localhost:3000
+  adminUrl: http://localhost:3001
+
+drizzle:
+  type: postgres
+  url: postgresql://droptemplate:droptemplate@localhost:5433/droptemplate_test
+  migrate: true
+  allowReset: true
+  allowEphemeral: true
+
+storage:
+  defaultProvider: postgres
+  secret: this-should-be-replaced-with-a-secret-keythis-should-be-replaced-with-a-secret-key
+  filesystem:
+    enabled: true
+    root: .tmp/media
+  postgres:
+    enabled: true
+  s3:
+    enabled: true
+    endpoint: "http://127.0.0.1:9000"
+    region: us-east-1
+    bucket: media
+    accessKeyId: droptemplate
+    secretAccessKey: droptemplate

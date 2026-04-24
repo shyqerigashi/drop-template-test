@@ -1,0 +1,28 @@
+---
+description: How to write rules, filename patterns, ADR boundary
+alwaysApply: true
+---
+
+# Cursor rules
+
+## When adding or editing `.cursor/rules/*.mdc`
+
+1. **Check existing rules first** — extend the smallest matching file; avoid new files unless the topic is genuinely separate.
+2. **Be succinct** — procedural bullets only.
+3. **Do not reference `docs/`** (no paths like `docs/…md`, no “see ADR …”). If agents need a fact, **state it** in the relevant rule or in **code** (`*.contract.ts`). Extract from docs into rules when it is mechanical.
+4. **Domain shapes and permissions** — **`*.contract.ts`** and implementation code, not narrative docs, for agent procedures.
+5. **No product-specific examples** — placeholders (`ThingSchema`, `listThings`, `widgets`); real enums/matrices stay in contracts.
+6. **Paths, scripts, frameworks** — always allowed.
+
+## File names (discover rules by pattern)
+
+- **`spa-*.mdc`** — **`apps/web`** and **`apps/admin`** (layout, contracts-in-UI, tables, forms, Vite env).
+- **`api-*-pattern.mdc`** — **`apps/api`** modules (contracts, router, drizzle, tests, …). Use the same prefix + **`-pattern`** for new API rules unless a name is already established.
+- **`project-layout.mdc`**, **`repo-tooling.mdc`**, **`app-utils-pattern.mdc`** — monorepo and shared tooling.
+- **`rules-authoring.mdc`** — this file (meta + ADR boundary).
+
+Match work to a prefix, then open the closest existing file. **Globs** in each rule decide when Cursor attaches it.
+
+## Human ADRs (narrative only)
+
+For **why** we chose something (framework, major structure), contributors may add dated markdown under the repo **`docs/`** tree: **`YYYY-MM-DD-kebab-title.md`** with **Context**, **Decision**, **Rationale** (optional **Alternatives**). That does **not** replace rules or contracts for agent mechanics.

@@ -1,0 +1,29 @@
+---
+description: Monorepo layout — apps, API surfaces
+alwaysApply: true
+---
+
+# Project layout
+
+**pnpm + Turbo** monorepo. Workspaces under **`apps/*`** only (`pnpm-workspace.yaml`). **Node** version: root **`package.json`** → **`engines.node`**.
+
+## Packages (`pnpm --filter <name>`)
+
+| Path             | Package | Role                                                                                                               |
+| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| **`apps/web`**   | `web`   | Product SPA (React, Vite, TanStack Router / Query). **`src/features/`**, **`src/routes/`** (same layout as admin). |
+| **`apps/admin`** | `admin` | Operator SPA (mirror **`web`**).                                                                                   |
+| **`apps/api`**   | `api`   | Hono, oRPC, Drizzle + Postgres — **`api-drizzle-pattern`**, **`repo-tooling`**.                                    |
+
+No **shared SPA package**; align copies (**`app-utils-pattern`**). **Do not** import one SPA from the other.
+
+API-backed **types** in SPAs: import from **`apps/api`** via **`~/`** — **`spa-contract-types`**.
+
+## API surfaces
+
+- **Public** — **`apps/api/src/api.contract.ts`**, **`router.ts`** — **`api-module-pattern`**, **`api-contract-pattern`**, **`api-router-pattern`**.
+- **Admin** — **`admin.contract.ts`**, same factory — **`api-admin-module-pattern`**.
+
+Domain behavior lives in **contracts and code**. Human “why” narratives: **rules-authoring** (ADR note).
+
+Commands: **`repo-tooling`**.

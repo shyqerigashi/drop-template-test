@@ -1,0 +1,21 @@
+configs:
+  - name: bootstrap
+    destination: ./.config/local.spa.resolved.yml
+    values:
+      - name: "@"
+        templateModule: spa.template
+        resolve: only
+
+  - name: resolved
+    values:
+      - name: "@"
+        templateModule: spa.template
+        resolve: remove
+
+      - name: "@"
+        templateModule: spa.resolved
+        ignoreEmpty: true
+
+      - name: "@"
+        templateModule: spa.override
+        ignoreEmpty: true

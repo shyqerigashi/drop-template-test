@@ -1,0 +1,37 @@
+---
+description: API routerFactory — implement(), withAuth, public vs admin handlers
+globs: apps/api/src/router.ts,apps/api/src/api.contract.ts,apps/api/src/admin.contract.ts,apps/api/src/modules/**/*.router.ts
+alwaysApply: false
+---
+
+# API Router Pattern
+
+**`apps/api/src/router.ts`** exports **`routerFactory(database, …)`**. It builds repositories and services, creates **`withAuth`** per authenticated surface, and returns two OpenAPI handlers from **`implement(apiContractRouter).router({ … })`** and **`implement(adminContractRouter).router({ … })`**.
+
+Contract roots:
+
+- **`apps/api/src/api.contract.ts`** — **`apiContractRouter`** (product / public API).
+- **`apps/api/src/admin.contract.ts`** — **`adminContractRouter`** (operator / admin API).
+
+## Module routers
+
+Export a **factory** **`(service, withAuth) => { … }`** that maps contract procedures to handlers. ACL procedures use **`withAuth(contractProc).handler(({ input, context }) => …)`** where **`withAuth`** is from **`withAuthFactory(authnMiddleware, authzMiddlewareFactory(aclService))`**. **`aclService`** implements **`AuthzAclService`** (e.g. **`StaffAclService`**) — see **`api-module-auth-pattern`**.
+
+```typescript
+export function itemsRouter(itemsService: ItemsService, withAuth: WithAuth) {
+  return {
+    listItems: withAuth(itemsContract.listItems).handler(({input}) =>
+      itemsService.listItems(input)
+    ),
+  };
+}
+```
+
+Static routers (no ACL) can be plain objects passed through unchanged.
+
+## Related rules
+
+- **`api-module-pattern`** — where module files live per domain.
+- **`api-contract-pattern`** — **`*.contract.ts`** schemas, **`PaginationInputSchema`**, ACL meta, path params.
+- **`api-admin-module-pattern`** — **`admin/`** routers and admin-only domains.
+- **`api-service-pattern`** — **`getAcl`** when wiring **`authzMiddlewareFactory(service)`**.

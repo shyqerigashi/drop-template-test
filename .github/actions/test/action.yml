@@ -1,0 +1,9 @@
+name: "Run Tests"
+description: "Run tests for all packages"
+
+runs:
+  using: "composite"
+
+  steps:
+    - run: pnpm test
+      shell: bash

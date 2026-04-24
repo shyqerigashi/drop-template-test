@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "types": ["node"],
+    "target": "ES2024",
+    "module": "ESNext",
+    "lib": ["ES2024"],
+    "moduleResolution": "bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    "esModuleInterop": true,
+    "paths": { "~/*": ["./src/*"] }
+  },
+  "include": ["src"],
+  "exclude": [
+    "dist",
+    ".tmp/*",
+    "node_modules",
+    "src/common/email/providers/smtp",
+    "src/common/email/providers/sendgrid"
+  ]
+}

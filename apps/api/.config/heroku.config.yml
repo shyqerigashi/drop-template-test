@@ -1,0 +1,13 @@
+configs:
+  - name: resolved
+    values:
+      - name: "@"
+        templateModule: api.template
+
+      - name: "@"
+        templateModule: api.resolved
+        ignoreEmpty: true
+
+      - name: "@"
+        templateModule: api.override
+        ignoreEmpty: true

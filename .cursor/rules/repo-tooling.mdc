@@ -1,0 +1,55 @@
+---
+description: Monorepo tooling — pnpm, Turbo, lint, format, build, tests, DB
+alwaysApply: true
+---
+
+# Repository tooling
+
+Use **pnpm** everywhere (`packageManager` is pinned in root `package.json`). Workspaces live under `apps/*`; shared dependency versions use the **pnpm catalog** (`pnpm-workspace.yaml` / `package.json` `catalog:`).
+
+## Turbo (root)
+
+From the **repo root**, orchestration is via **Turbo** (`turbo.json`):
+
+| Script        | Role                                                                  |
+| ------------- | --------------------------------------------------------------------- |
+| `pnpm build`  | Run `build` with `dependsOn: ^build`.                                 |
+| `pnpm lint`   | Run `lint` per package (runs `^generate` then `^lint` where defined). |
+| `pnpm format` | **oxfmt** across packages.                                            |
+| `pnpm test`   | Run `test` tasks where defined.                                       |
+
+Scoped runs: `pnpm --filter <name> <script>` (e.g. `pnpm --filter api lint`).
+
+## Vitest (`apps/api`)
+
+From **`apps/api`**, run Vitest via the package script shim: **`pnpm vitest run`** (optionally with a path filter, e.g. `pnpm vitest run src/modules/foo/foo.test.ts`). Do **not** use `pnpm exec vitest run`.
+
+## Lint and TypeScript
+
+- **Lint** is **oxlint** with **`--type-aware` and `--type-check`** (see each app’s `package.json` `lint` / `lint:check`).
+- **API contract / models boundaries** and **admin SPA `~/` imports** (paths must end with **`.contract`** or **`.models`**) are enforced by the Oxlint JS plugin **`scripts/drop-boundary-imports.mjs`** at the repo root (rule **`drop-boundary-imports/import-boundaries`**) in **`apps/api/oxlint.config.ts`** and **`apps/admin/.oxlintrc.json`**.
+- For **validating types after edits**, prefer **`pnpm lint`** (or `lint:check`) at root or filtered to the touched package.
+- **Formatting** is **oxfmt** (`pnpm format` / `format:check`).
+
+## Builds (per package)
+
+- **`api`**: `build` runs **`tsgo -p tsconfig.build.json`** (`tsgo` from **`@typescript/native-preview`**) to emit `dist/` (excludes `**/*.test.ts`, `**/*.test-utils.ts`, and `**/*.mock.ts`). Use **`*.test-utils.ts`** for shared test helpers, contract runners, and test mocks (not a Vitest entry file). The default **`tsconfig.json`** still includes tests for editor and **`pnpm lint:check`** type-aware checks (oxlint still uses **`typescript`**).
+- **`web` / `admin`**: `build` runs **`tsgo -b`** then **Vite** (`vite build`).
+
+## API database
+
+- In **`apps/api`**: `pnpm db` proxies to **drizzle-kit**; migrations are generated from schema (**`pnpm db generate`**), not hand-written. See **`api-drizzle-pattern`** for schema/migration workflow.
+- Root **`pnpm db:up` / `pnpm db:down`**: Docker Postgres for local dev.
+
+## Validation blockers (required behavior)
+
+- If validation fails due to local environment/tooling issues (e.g. missing DB relations, stopped containers, missing generated artifacts), **stop** and report the blocker to the user with concrete fix commands.
+- Do **not** silently switch test style (for example, replacing repository/integration coverage with mocks) just to make checks pass.
+- Resume implementation/validation only after the user confirms the environment issue is fixed, or explicitly requests an alternative approach.
+
+## Other root utilities
+
+- **`pnpm knip`**: unused dependency / export analysis.
+- **`pnpm clean`**: remove common build artifacts.
+
+When suggesting commands to the user or running validation yourself, **align with these scripts** instead of ad-hoc `tsc` or global binaries unless a task does not exist for that case.

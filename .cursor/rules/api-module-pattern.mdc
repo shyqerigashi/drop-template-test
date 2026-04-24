@@ -1,0 +1,38 @@
+---
+description: Public API module layout — config, persistors, tests
+globs: apps/api/src/modules/**/*.ts,apps/api/src/api.contract.ts,apps/api/src/router.ts
+alwaysApply: false
+---
+
+# API Module Pattern
+
+Domain code lives under **`apps/api/src/modules/<domain>/`**. Compose **public** procedure contracts in **`apps/api/src/api.contract.ts`** as **`apiContractRouter`**. Wire handlers in **`routerFactory`** — see **`api-router-pattern`**.
+
+**UI:** Product clients use **`apps/web`**.
+
+**Admin** API contracts and **`admin/`** routers are separate — see **`api-admin-module-pattern`**.
+
+## Layout
+
+- **Module root** — **`*.models.ts`** (Zod schemas and shared DTO types only — see **`api-contract-pattern`**), **`*.contract.ts`** (oRPC procedures only; imports models / other contracts / Zod), **`*.config.ts`**, **`*.service.ts`**, **`*.router.ts`** (public API branch; omit if the domain is admin-only).
+- **`persistors/`** — **`*.drizzle.ts`**, **`*.repository.ts`** (see **`api-drizzle-pattern`**, **`api-repository-pattern`**; re-export new Drizzle files from **`apps/api/src/drizzle.ts`**).
+- **`auth/`** — ACL, authn middleware, Better Auth — see **`api-module-auth-pattern`**.
+- **`tests/`** — **`*.fixture.ts`**, **`*.service.test.ts`**, **`*.router.test.ts`**, etc. (see **`api-fixture-pattern`**, **`api-test-pattern`**).
+
+**Naming:** Folder names are plural resource names; root filenames use a singular entity stem. The exported contract object name may still match the key under **`apiContractRouter`** (e.g. plural).
+
+## Dependency flow
+
+```
+db → Repository → Service → router(Service[, withAuth])
+```
+
+Service and **`withAuth`** details — **`api-service-pattern`**, **`api-router-pattern`**.
+
+## Repository
+
+Pagination, filters, **`populate`**, **`findById`**, DTO mapping — **`api-repository-pattern`**.
+
+## Tests
+
+**`api-test-pattern`** — fixtures, service tests, router tests.

@@ -1,0 +1,37 @@
+---
+description: Naming for *.models.ts — Zod Schema suffix, types, UPPER_SNAKE constants
+globs: apps/api/src/**/*.models.ts
+alwaysApply: false
+---
+
+# API models naming (`*.models.ts`)
+
+Apply consistently in **`apps/api` `*.models.ts`** (including auth **`auth.models`** / **`authz.models`**). **`api-contract-pattern`** defines what belongs in models; this rule defines **how to name** exports.
+
+## Zod schema values
+
+- **Identifier:** **`PascalCase` + `Schema`** — `StaffListInputSchema`, `HealthOutputSchema`, `ResourceNotFoundDataSchema`.
+- **File-private** preprocess / inner builders use the same rule (e.g. domain-prefixed **`ActionLogOptionalIsoInstantSchema`** when it avoids a vague global name).
+
+## Types (inferred or standalone)
+
+- **From Zod:** **`export type Foo = z.infer<typeof FooSchema>`** — same **`PascalCase`** base name as the schema, **no** **`Schema`** suffix (`FooInput`, `HealthOutput`).
+- **Other exported types:** **`PascalCase`**. Use **`export type`** for unions, aliases, and **`z.infer<…>`**; use **`export interface`** for plain object shapes when **`@typescript-eslint/consistent-type-definitions`** applies (this repo prefers **`interface`** there).
+
+## Functions
+
+- **camelCase** — `authzCheck`, `aclInputResolverFactory`, `createPaginatedResponseSchema`.
+
+## Non-schema constants
+
+- **`UPPER_SNAKE_CASE`** for exported runtime constants: **`as const`** objects, readonly tuples that feed **`z.enum`**, fixed paths/audiences, numeric defaults maps — e.g. **`PAGINATION_DEFAULTS`**, **`STAFF_ROLES`**, **`ACTION_LOG_LEVEL_VALUES`**, **`MEDIA_ADMIN_DOWNLOAD_PATH`**.
+- **One** exported name per concept — avoid duplicate aliases for the same value (e.g. one array for both **`z.enum`** and SPA consumers).
+- **Keys** inside frozen maps may match the same style (**`STAFF_ROLES.SUPER_ADMIN`**) when they are stable enum-like ids.
+
+## Anti-patterns
+
+- **camelCase** for Zod schema identifiers or **camelCase** for module-level constant exports in models — schemas use **`PascalCase` + `Schema`**; constants use **`UPPER_SNAKE`**.
+
+## Related
+
+**`api-contract-pattern`** — contract vs models split. **`spa-contract-types`** — SPA imports of **`*.models`**.

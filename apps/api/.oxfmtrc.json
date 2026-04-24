@@ -1,0 +1,41 @@
+{
+  "bracketSpacing": true,
+  "printWidth": 100,
+  "semi": true,
+  "singleQuote": false,
+  "tabWidth": 2,
+  "trailingComma": "es5",
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/.turbo/**",
+    "**/pnpm-lock.yaml",
+    "**/drizzle/migrations",
+    ".tmp/**"
+  ],
+  "sortImports": {
+    "customGroups": [
+      {
+        "groupName": "common",
+        "selector": "internal",
+        "elementNamePattern": ["~/common/**"]
+      },
+      {
+        "groupName": "modules",
+        "selector": "internal",
+        "elementNamePattern": ["~/modules/**"]
+      }
+    ],
+    "groups": [
+      ["value-builtin", "type-builtin"],
+      ["value-external", "type-external"],
+      ["common", "modules"],
+      ["type-internal", "value-internal"],
+      ["type-parent", "type-index", "value-parent"],
+      ["type-sibling", "value-sibling", "value-index"],
+      "unknown"
+    ],
+    "internalPattern": ["~/", "@/"],
+    "newlinesBetween": true
+  }
+}

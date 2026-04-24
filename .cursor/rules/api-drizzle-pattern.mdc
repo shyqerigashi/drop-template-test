@@ -1,0 +1,35 @@
+---
+description: Drizzle schema and migrations via drizzle-kit
+globs: apps/api/src/**/*.drizzle.ts,apps/api/src/drizzle.ts
+alwaysApply: false
+---
+
+# API Drizzle pattern
+
+## Schema and migrations
+
+1. **Edit schema in code** — Change or add tables in the owning module’s `*.drizzle.ts`. New schema files must be **re-exported from** `apps/api/src/drizzle.ts` so drizzle-kit sees them (`drizzle.config.js` points `schema` at that file). Run drizzle-kit via **`pnpm db`**.
+2. **Generate migrations with drizzle-kit** — From `apps/api`, run:
+   - `pnpm db generate`
+     Review the generated SQL under `apps/api/resources/drizzle/migrations/`.
+3. **Do not hand-write migrations** — Never create or edit migration folders/SQL yourself to match schema changes. Always derive migrations from the `.drizzle.ts` source via `pnpm db generate`.
+
+## Table definition template
+
+```typescript
+import {sql} from "drizzle-orm";
+import {pgTable, text} from "drizzle-orm/pg-core";
+import {uuid62} from "~/common/database/utils/base62";
+
+export const widgetsTable = pgTable("widgets", {
+  id: uuid62("id").primaryKey().default(sql.raw("uuidv7()")),
+  name: text("name").notNull(),
+});
+
+export type InsertWidget = typeof widgetsTable.$inferInsert;
+export type SelectWidget = typeof widgetsTable.$inferSelect;
+```
+
+Use `Insert*` for create/insert input; `Select*` for query results.
+
+When adding a **new** table, add a matching `*.fixture.ts` in the same module — see `api-fixture-pattern`.

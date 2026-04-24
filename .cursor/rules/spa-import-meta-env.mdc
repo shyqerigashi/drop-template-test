@@ -1,0 +1,18 @@
+---
+description: Web & admin SPA — Vite client env via import.meta.env (no wrappers)
+globs: apps/web/src/**/*.{ts,tsx},apps/admin/src/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# SPA client env (`import.meta.env`)
+
+For **Vite-bundled app code** in **`apps/web`** and **`apps/admin`** only (not **`vite.config.ts`** / Node **`resolve-config`**).
+
+- Use **`import.meta.env.VITE_*`** inline or in module-level **`const`** / **`export const`** — no env-only wrapper functions (**`getApiUrl()`**, etc.).
+- **Assume config is correct** — no trimming, slash normalization, or URL “fixes” in TS; fix YAML / env instead.
+- Add a **brief comment** above combined exports when shape or defaults are not obvious (list each **`VITE_*`** and expected format).
+
+```typescript
+/** VITE_API_DOMAIN: origin, no trailing slash. VITE_API_PREFIX: path e.g. /api. */
+export const apiBaseUrl = `${import.meta.env.VITE_API_DOMAIN || window.location.origin}${import.meta.env.VITE_API_PREFIX || "/api"}`;
+```

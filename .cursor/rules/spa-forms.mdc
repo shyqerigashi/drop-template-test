@@ -1,0 +1,42 @@
+---
+description: Web & admin SPA — forms (RHF, validation, server errors; room for more)
+globs: apps/web/src/features/**/*.{ts,tsx},apps/admin/src/features/**/*.{ts,tsx},apps/web/src/components/form-backup-server-error.tsx,apps/admin/src/components/form-backup-server-error.tsx
+alwaysApply: false
+---
+
+# SPA forms
+
+Conventions for **`apps/web`** and **`apps/admin`** when building forms. More sections can be added here over time.
+
+**Types:** use **procedure input types** from the API contract for submit payloads where fields are server-defined — **`spa-contract-types`**.
+
+## Server validation and backup field (react-hook-form + mutations)
+
+For any create/edit form with field inputs in `features` pages/components (including dialogs, drawers/sheets, and inline panels) that submits via **TanStack Query `useMutation`** (oRPC client, fetch, etc.), use **react-hook-form** and apply this pattern:
+
+1. **Zod schema** — include a client-only backup field: `_formError: z.string().optional()` (and list it under `.strict()` when used).
+2. **Defaults** — set `_formError: ""` in `defaultValues` / `reset` payloads. Omit `_formError` from the API payload (only send domain fields).
+3. **UI** — render `<FormBackupServerError />` from `@/components/form-backup-server-error` immediately inside `<Form>` (before other fields) so pathless or unmapped API messages show as `FormMessage`.
+4. **`onError`** — use `applyServerFieldErrors(form.setError, error, { onUnmappedError: handleServerError })` from `@/lib/utils/server-validation-errors` so validation `issues` map to matching field paths, pathless issues go to `_formError`, and everything else still toasts via `handleServerError`.
+5. **Submit handler** — call `form.clearErrors(FORM_BACKUP_ERROR_FIELD)` at the start of the submit handler before `mutate` (or the async call) so a new attempt clears stale server errors.
+
+**Non-RHF exception:** confirm-only dialogs or non-field interactions can skip RHF and keep using `handleServerError` (or inline messaging). If there are user-editable fields, prefer RHF instead of local `useState` form state.
+
+**Demo / not-yet-wired forms** — still add `_formError`, defaults, and `<FormBackupServerError />` so wiring a mutation later only requires step 4–5.
+
+## Autocomplete entity references
+
+- For `react-hook-form` entity reference fields (for example assigning `domainId`), use the shared `Autocomplete` input from `@/components/ui/autocomplete` inside `FormField` instead of plain `Select`.
+- Back these fields with a dedicated entity labels endpoint (`list<Entity>Labels`) that accepts searchable `q` (and optional `limit`) and returns `{ value, label }[]`.
+- Avoid loading full entity lists just to populate a form autocomplete; use the labels endpoint hook and map directly to the autocomplete options.
+
+## Create/edit sheet pattern
+
+- For entity CRUD UIs in `features`, use a single sheet/drawer flow for both create and edit instead of mixing create dialogs with edit sheets.
+- Keep the sheet shell in a dedicated feature file (for example `<entity>-editor-sheet.tsx`) and pass mode-specific form content as props/renderers.
+- In create mode, show initial-only inputs (for example immutable `key` fields). After successful create, switch to edit mode with the created entity selected.
+- Hide related/dependent sections (for example child records, assignments, values) until the parent entity exists.
+
+## Related
+
+**`spa-contract-types`**.

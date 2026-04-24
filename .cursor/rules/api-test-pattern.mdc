@@ -1,0 +1,98 @@
+---
+description: API test structure, fixtures, and assertions
+globs: apps/api/src/**/*.test.ts
+alwaysApply: false
+---
+
+# API Test Pattern
+
+For service, router, and fixture tests. See `api-module-pattern` for module structure, `api-contract-pattern` for contracts, `api-repository-pattern` for repositories, `api-drizzle-pattern` for schema/migrations, and `api-fixture-pattern` for fixture definitions.
+
+From **`apps/api`**, run tests with **`pnpm vitest run`** (see **`repo-tooling`**).
+
+## Shared helpers and mocks
+
+Use **`*.test-utils.ts`** for code imported by tests only: shared contract runners, factories, and test doubles. It is **not** a Vitest entry filename (unlike **`*.test.ts`**). See **`repo-tooling`** for build/coverage excludes.
+
+## Expect
+
+- **Router / handler tests** — Prefer `expect` from the `it` callback parameter only (no top-level `expect` import):
+
+```ts
+it("throws FORBIDDEN when user has no session", async ({expect}) => {
+  await expect(call(router.getItem, {itemId: item.id})).rejects.toMatchObject({
+    code: "FORBIDDEN",
+    message: "Insufficient permissions",
+  });
+});
+```
+
+- **Suites that assert in `beforeAll` / `afterAll`** — Import `expect` from `vitest` once at the top. Use that `expect` in `it` callbacks too; do **not** also destructure `expect` from `it` (avoids eslint `no-shadow`).
+
+## Fixtures (service / integration tests)
+
+Build a **fixture object** at `describe` scope (outside `beforeAll`). Mix **template seed handles** and **rows to insert** in one tree; run **`executeFixture(db, fixtureTree)` once** in `beforeAll`.
+
+- **`executeFixture`** walks the tree, inserts each fixture that is not already marked inserted, and updates fixture proxies **in place**. The return value is the same object as the input tree; you do not need a separate `inserted` variable — read ids, emails, and other row fields from **`fixtureTree.*`** after `await executeFixture(...)`.
+- **Pre-seeded template rows** (already present in the DB the ephemeral clone is copied from): take handles from **`createSeedFixtures({ inserted: true })`** and nest them in the tree (e.g. `seedSlot: seedFixtures.slotA`). Those nodes are skipped on insert but still expose stable **`id` / `email`** for assertions. See **`api-fixture-pattern`** — seed rows in `seed.ts` must use **deterministic ids** (`uuid62FromSeed`) so template data matches these handles.
+- **Rows created for the suite**: use module fixtures (`thingFixture({ ... })`) in the same tree. Use **`uuid62FromSeed("suite-purpose")`** for ids when tests need stable references.
+- **Ephemeral DB**: `createEphemeralDB()` in `beforeAll`; **`await testDb?.cleanup()`** in `afterAll` so a failed open does not throw in cleanup.
+- **Do not** call `executeFixture` per test; **do not** re-query the DB for ids that are already on the fixture tree.
+
+```ts
+describe("WidgetsService", () => {
+  const seedFixtures = createSeedFixtures({inserted: true});
+  const fixtureTree = {
+    slotA: seedFixtures.slotA,
+    extra: thingFixture({
+      id: uuid62FromSeed("widgets-svc-extra"),
+      /* ... */
+    }),
+  };
+
+  let testDb: EphemeralDB | undefined;
+  let service: WidgetsService;
+
+  beforeAll(async () => {
+    testDb = await createEphemeralDB();
+    service = new WidgetsService(new WidgetsRepository(testDb.db));
+    await executeFixture(testDb.db, fixtureTree);
+  });
+
+  afterAll(async () => {
+    await testDb?.cleanup();
+  });
+
+  it("get uses seeded row", async () => {
+    const row = await service.get({thingId: fixtureTree.slotA.id});
+    // ...
+  });
+});
+```
+
+## Fixtures and seed (other cases)
+
+- **`createSeedFixtures()`** without options matches the default seed graph; use when inserting the full seed in a DB that is not the usual template (e.g. ad-hoc setup).
+- When the suite only needs **new** rows and no template references, a tree of module fixtures without seed handles is enough.
+
+## Fixture tests
+
+- Put fixture tests in the same module as the fixture (`*.fixture.test.ts` next to `*.fixture.ts`).
+- Use `expect(value).containSubset(expected)` for asserting fixture output.
+
+## Service tests
+
+- Same wiring as production: `new Service(new Repository(testDb.db))`.
+- Use the **fixture tree** pattern above: one `executeFixture` in `beforeAll`, assert using **`fixtureTree.*`** (including seed handles for template rows).
+
+## Router tests
+
+- Use `call(router.proc, input)` from `@orpc/server`.
+- Use `withAuthFactory(authnMiddlewareMock, authzMiddlewareFactory(aclService))` for ACL (same shape as production: authn first, optional `authzMiddlewareFactory` second).
+- Include tests for FORBIDDEN when ACL lacks permissions.
+
+## Avoid conditionals in tests
+
+Do not use `if`, `else`, ternary, or other branching logic in test bodies. Each test should have a single, deterministic path. Use fixtures and setup to ensure the required data exists so you can assert directly.
+
+If you need a value from a previous step (e.g. an id), derive it deterministically from fixtures or setup instead of branching on `if (!x)`.

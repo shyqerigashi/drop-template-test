@@ -1,0 +1,141 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": ["../../scripts/drop-boundary-imports.mjs"],
+  "plugins": [
+    "eslint",
+    "typescript",
+    "unicorn",
+    "import",
+    "oxc",
+    "react",
+    "react-perf",
+    "jsx-a11y",
+    "promise",
+    "vitest"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "warn",
+    "style": "warn",
+    "pedantic": "off",
+    "restriction": "off"
+  },
+  "env": {
+    "builtin": true,
+    "browser": true,
+    "es2022": true
+  },
+  "ignorePatterns": [
+    "dist",
+    "node_modules",
+    ".turbo",
+    "**/*.gen.ts",
+    "**/routeTree.gen.ts",
+    "**/routes/**",
+    "src/components/layout/app-title.tsx"
+  ],
+  "settings": {
+    "react": {
+      "version": "19.2",
+      "linkComponents": [{ "name": "Link", "linkAttribute": "to" }]
+    },
+    "jsx-a11y": {
+      "components": {
+        "Link": "a"
+      },
+      "polymorphicPropName": "as"
+    }
+  },
+  "rules": {
+    "drop-boundary-imports/import-boundaries": "error",
+    "eslint/no-console": ["warn", { "allow": ["error", "warn"] }],
+    "typescript/no-unnecessary-type-arguments": "off",
+    "eslint/no-unused-vars": [
+      "warn",
+      {
+        "varsIgnorePattern": "^_",
+        "argsIgnorePattern": "^_",
+        "ignoreRestSiblings": true
+      }
+    ],
+    "import/no-cycle": "warn",
+    "import/no-duplicates": "warn",
+    "eslint/no-duplicate-imports": "warn",
+    "import/no-namespace": "off",
+    "import/group-exports": "off",
+    "import/exports-last": "off",
+    "import/no-unassigned-import": "off",
+    "typescript/no-explicit-any": "warn",
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/consistent-return": "off",
+    "typescript/no-unnecessary-template-expression": "off",
+    "promise/catch-or-return": "warn",
+    "promise/no-return-wrap": "warn",
+    "promise/prefer-await-to-callbacks": "off",
+    "promise/avoid-new": "off",
+    "react/react-in-jsx-scope": "off",
+    "react/jsx-props-no-spreading": "off",
+    "react/jsx-max-depth": ["warn", { "max": 8 }],
+    "react/jsx-no-constructed-context-values": "off",
+    "react/jsx-handler-names": "off",
+    "react/no-array-index-key": "off",
+    "react-perf/jsx-no-new-function-as-prop": "off",
+    "react-perf/jsx-no-jsx-as-prop": "off",
+    "react-perf/jsx-no-new-object-as-prop": "off",
+    "react-perf/jsx-no-new-array-as-prop": "off",
+    "import/consistent-type-specifier-style": ["warn", "prefer-inline"],
+    "import/no-named-export": "off",
+    "import/prefer-default-export": "off",
+    "unicorn/empty-brace-spaces": "warn",
+    "unicorn/prefer-global-this": "off",
+    "unicorn/prefer-logical-operator-over-ternary": "off",
+    "unicorn/prefer-array-index-of": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "sort-imports": "off",
+    "max-statements": "off",
+    "no-magic-numbers": "off",
+    "id-length": "off",
+    "no-ternary": "off",
+    "no-null": "off",
+    "func-style": "off",
+    "eslint/new-cap": "off",
+    "eslint/no-shadow": "off",
+    "react/hook-use-state": "off",
+    "typescript/no-inferrable-types": "off",
+    "jsx-a11y/anchor-is-valid": "off",
+    "jsx-a11y/click-events-have-key-events": "off",
+    "jsx-a11y/no-static-element-interactions": "off",
+    "oxc/const-comparisons": "off",
+    "oxc/no-map-spread": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "no-nested-ternary": "off",
+    "unicorn/no-nested-ternary": "off",
+    "no-continue": "off",
+    "init-declarations": "off"
+  },
+  "overrides": [
+    {
+      "files": ["**/*.{test,spec}.{ts,tsx}"],
+      "rules": {
+        "eslint/no-console": "off",
+        "eslint/no-unused-vars": "off",
+        "vitest/consistent-test-it": "warn",
+        "vitest/no-conditional-in-test": "warn",
+        "vitest/no-focused-tests": "error"
+      }
+    },
+    {
+      "files": ["vite.config.ts"],
+      "rules": {
+        "import/no-nodejs-modules": "off"
+      }
+    },
+    {
+      "files": ["src/features/**/data/*.ts"],
+      "rules": {
+        "jest/require-hook": "off"
+      }
+    }
+  ]
+}

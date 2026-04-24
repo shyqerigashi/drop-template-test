@@ -1,0 +1,58 @@
+---
+description: oRPC contracts — PaginationInputSchema, ACL meta, path params
+globs: apps/api/src/**/*.contract.ts,apps/api/src/**/*.models.ts
+alwaysApply: false
+---
+
+# API Contract Pattern
+
+**`*.models.ts`** — **Zod schemas** and related **inferred types** only. Local imports: other **`*.models.ts`** only. **External** imports: **`zod`** and **`@orpc/contract`** only (no other packages). **Export names** — **`api-models-naming-pattern`** (`…Schema` / matching types / **`UPPER_SNAKE`** constants).
+
+**`*.contract.ts`** — **oRPC procedure definitions** (`oc.route(...).input(...).output(...).meta(...)`) with **no handlers**; compose inputs/outputs by **importing** sibling or shared **`*.models.ts`** (and other **`*.contract.ts`** only when needed). **Do not** **`export` … `from`** a **`*.models`** module — SPAs and services import schemas/types from **`*.models.ts`** directly; contracts expose only the **`…Contract`** object (and any contract-only helpers in the same file). **External** imports: **`zod`** and **`@orpc/contract`** only. Use **`authSpec`** and **`aclMeta`** from **`~/common/auth/auth.contract`**. Use **`PaginationInputSchema`** and **`createPaginatedResponseSchema`** from **`~/common/database/utils/pagination.models`** for paginated lists. Use **`orpcErrors`** from **`~/common/exceptions/exceptions.contract`** for `.errors(...)`.
+
+**Lint:** Oxlint JS plugin **`scripts/drop-boundary-imports.mjs`** (repo root), rule **`drop-boundary-imports/import-boundaries`** (**`apps/api/oxlint.config.ts`**, **`apps/admin/.oxlintrc.json`**). **`api`** excludes its own **`apps/api/scripts/**`** from lint; the root plugin is outside that tree. Change boundary logic in the root script and keep **`api`** / **`admin`** **`jsPlugins`** paths in sync.
+
+Module layout and aggregation into **`api.contract.ts`** / **`admin.contract.ts`** — **`api-module-pattern`** / **`api-admin-module-pattern`**.
+
+Export **`z.infer<typeof …Schema>`** types (or explicit **`export type`** next to schemas) so **`apps/web`** and **`apps/admin`** can import the same shapes — **`spa-contract-types`**.
+
+## Paginated lists
+
+Extend **`PaginationInputSchema`** with optional filter fields. When lists support optional related columns, add a **`populate`** array (e.g. **`z.array(z.enum(["extraField"])).optional()`**). **No** scoped id in the list input when list permissions are global.
+
+```typescript
+export const ItemListInputSchema = PaginationInputSchema.extend({
+  nameFilter: z.string().optional(),
+});
+export type ItemListInput = z.infer<typeof ItemListInputSchema>;
+
+export const ItemListOutputSchema = createPaginatedResponseSchema(ItemSchema);
+export type ItemListOutput = z.infer<typeof ItemListOutputSchema>;
+
+// listItems
+// .meta(aclMeta([["items:read"]]))
+```
+
+**Global** ACL on a list: **`.meta(aclMeta([["items:read"]]))`** or **`aclMeta([["items:edit"]])`**. **Resource-scoped** ACL uses input placeholders, e.g. **`.meta(aclMeta([["items:read", { itemId: "$itemId" }]]))`** so the authz mapper substitutes **`input.itemId`**.
+
+For a **scoped** list, extend input with the scope field and reference it in **`aclMeta`** the same way as for a single-resource GET.
+
+**Several tuples** in one **`aclMeta([...])`** mean **alternatives** (caller needs any one). **`authzCheck`** / middleware semantics — **`api-module-auth-pattern`**. SPA mirrors — **`spa-auth-acl-pattern`**.
+
+## Routes with path parameters
+
+Use **curly braces** **`{paramName}`** in the path so the OpenAPI client builds the correct URL (e.g. **`GET /api/items/{itemId}`**). The param name must match a field in the input schema.
+
+```typescript
+getItem: oc
+  .route({ method: "GET", path: "/items/{itemId}", spec: authSpec })
+  .input(GetItemInputSchema) // must include itemId
+  .output(ItemSchema.nullable())
+  .meta(aclMeta([["items:read", { itemId: "$itemId" }]])),
+```
+
+Same for PATCH/DELETE and other path params. For **global** ACL on a resource still keyed by id, the meta tuple may omit a context object if your authz layer does not need it.
+
+## Related rules
+
+**`api-repository-pattern`** — implementing **`paginate`** to match list inputs. **`api-module-pattern`**, **`api-router-pattern`**, **`api-module-auth-pattern`** (ACL resolution and checks).

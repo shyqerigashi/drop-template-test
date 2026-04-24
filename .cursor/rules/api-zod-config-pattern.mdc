@@ -1,0 +1,38 @@
+---
+description: Zod-validated config slices for API factories (parseConfig, *.config.ts)
+globs: apps/api/src/common/config/**/*.ts,apps/api/src/**/*.config.ts,apps/api/src/handler.ts,apps/api/src/server.ts
+alwaysApply: false
+---
+
+# API Zod config pattern
+
+Use this when a factory or initializer needs structured settings from resolve-config (or a plain object).
+
+## Rules
+
+1. **Schema** — In a colocated `*.config.ts`, define `export const MyFeatureConfigSchema = z.object({ ... })`. Shape can mirror the resolved YAML tree (nested sections) so you can pass `config` through unchanged when it aligns.
+2. **Type** — `export type MyFeatureConfig = z.infer<typeof MyFeatureConfigSchema>`.
+3. **Factory signature** — Accept **`cfg: MyFeatureConfig`** (the inferred type only). Do not read `config` / `getString` inside the factory; keep it pure on the passed object.
+4. **Call site** — Import `parseConfig` from `~/common/config`. Validate then pass: `createThing(parseConfig(MyFeatureConfigSchema, config))` or `parseConfig(MyFeatureConfigSchema, { ... })` if you assemble a slice manually.
+5. **Errors** — `parseConfig` uses the schema’s `.describe()` in the thrown message when set; add `.describe("myFeature")` on the top-level schema for clearer failures.
+
+## Example
+
+```typescript
+// my-feature.config.ts
+export const MyFeatureConfigSchema = z.object({
+  /* ... */
+});
+export type MyFeatureConfig = z.infer<typeof MyFeatureConfigSchema>;
+
+// my-feature.factory.ts
+export function createMyFeature(db: Db, cfg: MyFeatureConfig) {
+  /* use cfg only */
+}
+
+// handler.ts
+import {config, parseConfig} from "~/common/config";
+createMyFeature(db, parseConfig(MyFeatureConfigSchema, config));
+```
+
+Shared helper: `apps/api/src/common/config/zod-config.ts` (`parseConfig` re-exported from `~/common/config`).

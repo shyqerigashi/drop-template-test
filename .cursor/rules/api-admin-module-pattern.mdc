@@ -1,0 +1,33 @@
+---
+description: Admin API — admin.contract, admin routers, reuse parent module
+globs: apps/api/src/admin.contract.ts,apps/api/src/router.ts,apps/api/src/modules/**/admin/**/*.ts
+alwaysApply: false
+---
+
+# Admin API Module Pattern
+
+The **admin API** is a separate oRPC surface: **`apps/api/src/admin.contract.ts`** exports **`adminContractRouter`**. **`routerFactory`** in **`apps/api/src/router.ts`** builds **`implement(adminContractRouter).router({ … })`** with admin-scoped auth — see **`api-router-pattern`** and **`api-module-auth-pattern`**.
+
+Do **not** register admin-only procedures on **`api.contract.ts`**. A procedure set may appear on **both** surfaces by importing the same module **`*.contract.ts`** into **`api.contract.ts`** and **`admin.contract.ts`**; use **different** router factories and **`withAuth`** instances for product vs admin.
+
+**UI:** **`apps/admin`**. Product app: **`apps/web`** (**`api-module-pattern`**).
+
+## Admin-only domain
+
+A domain may ship **only** **`adminContractRouter`** branches (no public **`*.router.ts`** in **`api.contract.ts`**). Still use **`auth/`** under that module for Better Auth and authn middleware consumed by **`routerFactory`**.
+
+## Per-module **`admin/`** folder
+
+| Role     | Path pattern                                                               |
+| -------- | -------------------------------------------------------------------------- |
+| Router   | **`modules/<domain>/admin/<stem>.admin.router.ts`**                        |
+| Contract | **`modules/<domain>/admin/<stem>.admin.contract.ts`** (optional, if split) |
+| Service  | **`modules/<domain>/admin/<stem>.admin.service.ts`** (optional)            |
+
+## Reuse
+
+Reuse parent **`persistors/`**, **`tests/`**, root **`*.service.ts`**, **`auth/`**, and **`*.config.ts`** instead of duplicating data access. Call the shared repository or service from **`*.admin.router.ts`** or **`*.admin.service.ts`**.
+
+## Related rules
+
+**`api-module-pattern`**, **`api-contract-pattern`**, **`api-router-pattern`**, **`api-service-pattern`**, **`api-module-auth-pattern`**, **`api-repository-pattern`**.

@@ -1,0 +1,25 @@
+---
+description: Web & admin SPA — shell layout and page chrome (header, main, titles)
+globs: apps/admin/src/**/*.{ts,tsx},apps/web/src/**/*.{ts,tsx}
+alwaysApply: false
+---
+
+# SPA standard layout and page chrome
+
+Applies to **`apps/admin`** and **`apps/web`**. The SPAs are parallel (**no cross-imports** — **`app-utils-pattern`**); keep patterns aligned when building the same kind of screen in both. **All server-backed data shapes** follow **`spa-contract-types`** (always reuse contract types when possible).
+
+## App shell
+
+- **Header**: **`DefaultHeader`** from **`@/components/layout/default-header`** — fixed bar with command search, theme toggle, and profile menu (use on authenticated list/workspace pages instead of hand-rolling the same controls).
+- **Content width**: wrap primary page content in **`Main`** from **`@/components/layout/main`** (typical props: **`className="flex flex-1 flex-col gap-4 sm:gap-6"`**).
+- **Permission gates**: return a shared forbidden/unauthorised UI (e.g. **`ForbiddenError`**) when the user lacks access; avoid duplicating ad-hoc empty states for that case. Prefer **`useCanAccess`** / **`authzCheck`** aligned with contract meta — **`spa-auth-acl-pattern`**.
+
+## Page title and navigation chrome
+
+- **Page chrome**: **`PageTitleBar`** from **`@/components/layout/page-title-bar`** — use **`title`** (string) for simple list indexes (renders the standard **`h2`** typography), optional **`actions`** for primary buttons so titles stay vertically aligned across routes.
+- **Detail or task page under a parent list**: set **`breadcrumbs`** on **`PageTitleBar`** (non-empty trail; typography: list-level type scale, muted links, bold current segment, separator sizing). Optional **`subtitle`** / **`description`**. **Do not** replace that with only a back icon stacked above an **`h2`**.
+- **`breadcrumbs` shape**: ordered **`PageBreadcrumbItem[]`** — **`{ label, to }`** for links; **`{ label, current: true }`** for the active page (last). Type is exported from **`page-title-bar.tsx`**.
+
+## Types
+
+Follow **`spa-contract-types`** for any entity or payload that mirrors the API.
